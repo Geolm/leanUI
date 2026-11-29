@@ -95,6 +95,11 @@ void draw_demo_window(ui_context* ctx)
 
     ui_newline(ctx);
 
+    ui_separator(ctx);
+    const char* chips[] = {"Design", "Engineering", "Marketing", "Sales"};
+    static bool chip_values[4] = {true, false, true, false};
+    ui_chip(ctx, chips, chip_values, 4);
+
     //-------------------------------------------------------------------------------------------------------------------------
     // new use case : ui_paragraph() displays a view of [length] bytes wrapped on spaces to the
     // window's content width and re-wrapped every frame ; '\n' forces a hard break. The view is
@@ -315,6 +320,13 @@ int main(void)
     simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_progress_window);
     simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_progress_window);
     simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_progress_window);
+
+    //-------------------------------------------------------------------------------------------------------------------------
+    // phase 6 : ui_chip() : filter chips in the demo window. Warm-up frame, then a click on the
+    // "Design" chip (x 816..952, y 1024..1064) to toggle it off, then one frame so the flash eases out
+    simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_demo_window);   // warm-up, chips drawn in place
+    simulate_frame(ctx, button_pressed, 884.f, 1044.f, 0.f, draw_demo_window);
+    simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_demo_window);
 
     free(def.preallocated_buffer);
 

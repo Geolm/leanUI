@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#define LEAN_UI_VERSION "1.4.0"
+#define LEAN_UI_VERSION "1.6.0"
 
 //-----------------------------------------------------------------------------------------------------------------------------
 // public structures
@@ -54,13 +54,6 @@ typedef struct
 } ui_def;
 
 typedef struct {float x, y, width, height;} ui_rect;
-
-// One segment of a ui_meter
-typedef struct
-{
-    const char* label;   // legend name
-    float value;         // part of the meter's total
-} ui_meter_entry;
 
 typedef struct ui_context ui_context;
 
@@ -174,26 +167,22 @@ void ui_slider(ui_context* ctx, const char* label, float min_value, float max_va
 void ui_progress(ui_context* ctx, const char* label, float fraction, const char* fmt, ...);
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// Displays a segmented meter : a header row (title on the left, a summary on the right), a horizontal bar
-//      whose solid segments are proportional to [entries][i].value / [total], and a wrapping legend below
-//      (swatch, name, formatted value). The space of [total] not covered by the entries is drawn in the
-//      neutral background color ; when [free_label] is not NULL that remainder gets a legend entry under
-//      that name (neutral swatch) and can be hovered like a segment.
-//      [title]        left-aligned header text
-//      [entries]      array of [num_entries] segments
-//      [num_entries]  number of segments (> 0)
-//      [total]        whole the values are parts of (> 0)
-//      [free_label]   legend name of the uncovered remainder, or NULL for a plain neutral area
-//      [value_fmt]    printf-style format applied to each value (e.g. "%.0f GB")
-void ui_meter(ui_context* ctx, const char* title, const ui_meter_entry* entries,
-              uint32_t num_entries, float total, const char* free_label, const char* value_fmt);
-
-//-----------------------------------------------------------------------------------------------------------------------------
 // Displays a clickable button
 //      [alignment]    horizontal alignment of the the button in the window
 //
 // returns true if the button was pressed this frame
 bool ui_button(ui_context* ctx, const char* label, enum ui_text_alignment alignment);
+
+//-----------------------------------------------------------------------------------------------------------------------------
+// Displays a row of filter chips : pill buttons laid out left to right from the current cursor
+// position, each holding a name and a bool. A chip shows a checkmark and a darker fill while
+// its value is true ; clicking a chip toggles its value. Chips wrap onto the next line when
+// they no longer fit, so the call owns its lines and ends with a newline.
+//      [names]   the chips' labels ; [names][i] is chip i's identity, keep the pointers
+//                stable (literals or static buffers), like every other widget's label
+//      [values]  in/out : chip i is selected while [values][i] is true
+//      [count]   number of chips (> 0)
+void ui_chip(ui_context* ctx, const char** names, bool* values, uint32_t count);
 
 //-----------------------------------------------------------------------------------------------------------------------------
 // Displays a knob with a label below. Knobs are laid out from the current cursor position,

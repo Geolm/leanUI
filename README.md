@@ -19,7 +19,7 @@ It’s designed for games and lightweight applications that need a clean, polish
 - Single header / single source, easy to drop into any project 
 - Built-in easing and animation for a smooth, modern feel
 - A focused set of well-designed widgets  
-- ~950 lines of code, compiles in seconds
+- ~1200 lines of code, compiles in seconds
 - Low memory footprint ~3kb as the lib does not store any data for widget and don't use hashmap
 
 ---
@@ -48,6 +48,14 @@ leanUI provides a small, cohesive set of widgets:
 - **Knobs** - Adjust the value by dragging vertically. Double-click to reset to the default value.
 
 ![knobs](docs/knobs.png)
+
+- **Progress bars** - A label row (label on the left, formatted value on the right) above a rounded bar whose fill eases toward the target fraction.
+
+![progress](docs/progress.png)
+
+- **Chips** - Filter pills laid out in a row, wrapping to the next line when they run out of space. A selected chip shows a checkmark and a darker fill ; clicking a chip toggles it.
+
+![chip](docs/chip.png)
 
 - **Paragraphs** - Text wrapped on spaces to the window's content width. Always left-aligned, no formatting, re-wrapped every frame. A '\n' character forces a line break.
 

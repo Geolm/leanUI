@@ -43,6 +43,10 @@
 // parking spot for "no widget is under the cursor"
 #define MOUSE_FAR         (10000.f)
 
+// the light palette's window_bg (R238 G242 B247) as 0xAABBGGRR : the docs panel's own
+// background, used as the clear color so the borderless panel's corner notches vanish
+#define DOCS_BG           0xFFF7F2EE
+
 //-----------------------------------------------------------------------------------------------------------------------------
 // lean_ui renderer callbacks -> onedraw, colors are passed through unchanged
 
@@ -100,6 +104,7 @@ struct harness
     uint8_t* pixels;          // BGRA until bgra_to_rgba, VIEW_WIDTH*VIEW_HEIGHT*4 bytes
     struct linear_allocator arena;
     bool update_refs;
+    bool write_docs;
     uint32_t num_captures;
     uint32_t num_failures;
     char out_file[256];
@@ -317,12 +322,8 @@ static float showcase_distance = 5.f;
 static float showcase_drive = 4.f;
 static float showcase_pan = .5f;
 static float showcase_volume = .3f;
-static const ui_meter_entry showcase_disk[] =
-{
-    {.label = "System", .value = 96.f},
-    {.label = "Apps",   .value = 224.f},
-    {.label = "Data",   .value = 64.f}
-};
+static const char* showcase_chip_names[] = {"Design", "Engineering", "Marketing", "Sales"};
+static bool showcase_chip_values[4] = {true, false, true, false};
 
 static void draw_showcase(ui_context* ctx)
 {
@@ -356,9 +357,6 @@ static void draw_showcase(ui_context* ctx)
     ui_progress(ctx, "Upload", .70f, "%2.2fMB/s", 1.75f);
 
     ui_separator(ctx);
-    ui_meter(ctx, "Disk usage", showcase_disk, 3, 512.f, "Free", "%.0f GB");
-
-    ui_separator(ctx);
     ui_button(ctx, "Left Button", align_left);
     ui_button(ctx, "Center Button", align_center);
     ui_button(ctx, "Right Button", align_right);
@@ -379,6 +377,9 @@ static void draw_showcase(ui_context* ctx)
         "A hard break comes from a newline character."
         " The rest of the buffer is never drawn.";
     ui_paragraph(ctx, paragraph, 103);
+
+    ui_separator(ctx);
+    ui_chip(ctx, showcase_chip_names, showcase_chip_values, 4);
 
     ui_end_window(ctx);
 }
@@ -740,17 +741,77 @@ static void case_pinned(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 13 : the meter's hover highlight and summary follow the cursor instantly (no tween),
-// so one frame per position. It re-draws the already-created "Showcase" window instead of
-// opening a 17th one (MAX_WINDOWS is 16). Bar geometry in the showcase : x 138..882,
-// y 509.6..522.4 ; System 138..277.5, Apps 277.5..603, Data 603..696, Free 696..882
+// case 13 : ui_chip() : click "Engineering" (an unselected chip) then "Design" (a selected
+// one). It re-draws the already-created "Showcase" window instead of opening a 17th one
+// (MAX_WINDOWS is 16). The chips row sits in the window's first content row : y 50..70
 
-static void case_meter(struct harness* h)
+static const char* chip_names[] = {"Design", "Engineering", "Marketing", "Sales"};
+static bool chip_values[4] = {true, false, true, false};
+
+static void draw_chips(ui_context* ctx)
 {
-    frame(h, draw_showcase, button_idle, MOUSE_FAR, MOUSE_FAR, 0.f, "meter_default", 130, 476, 748, 80);
-    frame(h, draw_showcase, button_idle, 207.75f, 516.f, 0.f, "meter_hover_system", 130, 476, 748, 80);
-    frame(h, draw_showcase, button_idle, 789.f, 516.f, 0.f, "meter_hover_free", 130, 476, 748, 80);
-    settle(h, draw_showcase);
+    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 760.f, window_resizable);
+    ui_chip(ctx, chip_names, chip_values, 4);
+    ui_end_window(ctx);
+}
+
+static void case_chips(struct harness* h)
+{
+    frame(h, draw_chips, button_idle, MOUSE_FAR, MOUSE_FAR, 0.f, NULL, 0, 0, 0, 0);   // window reuse frame
+    frame(h, draw_chips, button_idle, MOUSE_FAR, MOUSE_FAR, 0.f, "chip_default", 130, 44, 560, 40);
+
+    tween_frames(h, draw_chips, 244.f, 60.f, "chip_select", 130, 44, 560, 40);
+    settle(h, draw_chips);
+
+    tween_frames(h, draw_chips, 168.f, 60.f, "chip_deselect", 130, 44, 560, 40);
+    settle(h, draw_chips);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+// README screenshots : the widgets still missing from docs/ are drawn in a borderless panel
+// (window_no_chrome, so the background fills the whole window) on top of the palette's
+// window_bg used as clear color, so each shot reads as a bare widget on the surface, like
+// the other docs images. The captures go straight to docs/, no reference comparison.
+
+static void draw_docs_progress(ui_context* ctx)
+{
+    ui_begin_window(ctx, "DocsProgress", 100.f, 100.f, 560.f, 112.f, window_no_chrome);
+    ui_progress(ctx, "Download", .85f, "%3.0f%%", 85.f);
+    ui_progress(ctx, "Upload", .70f, "%2.2fMB/s", 1.75f);
+    ui_end_window(ctx);
+}
+
+static const char* docs_chip_names[] = {"Design", "Engineering", "Marketing", "Sales"};
+static bool docs_chip_values[4] = {true, false, true, false};
+
+static void draw_docs_chip(ui_context* ctx)
+{
+    ui_begin_window(ctx, "DocsChip", 100.f, 100.f, 560.f, 40.f, window_no_chrome);
+    ui_chip(ctx, docs_chip_names, docs_chip_values, 4);
+    ui_end_window(ctx);
+}
+
+// Long settle (96 frames = 1.6 s) so the progress fill, which eases at rate 15/s, lands
+// exactly on its target, then one more frame whose capture region is the window's own
+// rectangle, written to [file]
+static void write_docs_shot(struct harness* h, void (*draw)(ui_context*), const char* file,
+                            uint32_t x, uint32_t y, uint32_t w, uint32_t ht)
+{
+    for (uint32_t i = 0; i < 96; ++i)
+        frame(h, draw, button_idle, MOUSE_FAR, MOUSE_FAR, 0.f, NULL, 0, 0, 0, 0);
+
+    ui_update_mouse_pos(h->ctx, MOUSE_FAR, MOUSE_FAR);
+    od_begin_frame(h->r);
+    ui_begin_frame(h->ctx, DT);
+    draw(h->ctx);
+    ui_end_frame(h->ctx);
+    od_set_capture_region(h->r, x, y, w, ht);
+    od_take_screenshot(h->r, h->pixels);
+    od_end_frame(h->r, NULL);
+
+    bgra_to_rgba(h->pixels, w * ht);
+    stbi_write_png(file, (int)w, (int)ht, 4, h->pixels, (int)(w * 4));
+    printf("%s : written\n", file);
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -770,6 +831,7 @@ int main(int argc, char* argv[])
 
     struct harness h = {0};
     flag_bool_var(&h.update_refs, "update-refs", false, "rewrite test/references from the current output");
+    flag_bool_var(&h.write_docs, "docs", false, "render docs/progress.png and docs/chip.png for the README");
     if (!flag_parse(argc, argv))
     {
         flag_print_error(stderr);
@@ -849,6 +911,16 @@ int main(int argc, char* argv[])
     };
     h.ctx = ui_init(&def);
 
+    if (h.write_docs)
+    {
+        od_set_clear_color(h.r, DOCS_BG);
+        write_docs_shot(&h, draw_docs_progress, "docs/progress.png", 100, 100, 560, 112);
+        write_docs_shot(&h, draw_docs_chip, "docs/chip.png", 100, 100, 560, 40);
+        od_terminate(h.r);
+        linear_free(&h.arena);
+        return 0;
+    }
+
     case_showcase(&h);
     case_options(&h);
     case_toggle(&h);
@@ -861,7 +933,7 @@ int main(int argc, char* argv[])
     case_window_drag(&h);
     case_window_resize(&h);
     case_pinned(&h);
-    case_meter(&h);
+    case_chips(&h);
 
     printf("%u captures, %u failure(s)\n", h.num_captures, h.num_failures);
 
