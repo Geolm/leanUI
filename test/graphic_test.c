@@ -253,8 +253,8 @@ static void frame(struct harness* h, void (*draw)(ui_context*), enum ui_button_s
 }
 
 // Redraws [draw] for SETTLE_FRAMES frames with the cursor parked far away, so every animation,
-// hover, scroll and doubleclick timer of the case has settled before the next case starts.
-// MAX_WINDOWS is small, so every case must end here instead of leaking a half-animated state
+// hover and scroll of the case has settled before the next case starts. MAX_WINDOWS is small,
+// so every case must end here instead of leaking a half-animated state
 static void settle(struct harness* h, void (*draw)(ui_context*))
 {
     for (uint32_t i = 0; i < SETTLE_FRAMES; ++i)
@@ -320,9 +320,6 @@ static bool showcase_toggle1 = false;
 static bool showcase_toggle2 = true;
 static uint32_t showcase_segment = 2;
 static float showcase_distance = 5.f;
-static float showcase_drive = 4.f;
-static float showcase_pan = .5f;
-static float showcase_volume = .3f;
 static const char* showcase_chip_names[] = {"Design", "Engineering", "Marketing", "Sales"};
 static bool showcase_chip_values[4] = {true, false, true, false};
 static const char* showcase_tab_names[] = {"Overview", "Analytics", "Reports", "Settings"};
@@ -330,7 +327,7 @@ static uint32_t showcase_tab = 0;
 
 static void draw_showcase(ui_context* ctx)
 {
-    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 760.f, window_resizable);
+    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 712.f, window_resizable);
 
     ui_text(ctx, align_left, "On the left");
     ui_text(ctx, align_right, "On the right");
@@ -363,11 +360,6 @@ static void draw_showcase(ui_context* ctx)
     ui_button(ctx, "Left Button", align_left);
     ui_button(ctx, "Center Button", align_center);
     ui_button(ctx, "Right Button", align_right);
-    ui_newline(ctx);
-
-    ui_knob(ctx, "drive", 1.f, 10.f, 2.f, &showcase_drive);
-    ui_knob(ctx, "pan", -1.f, 1.f, 0.f, &showcase_pan);
-    ui_knob(ctx, "volume", 0.f, 1.f, .7f, &showcase_volume);
     ui_newline(ctx);
 
     ui_separator(ctx);
@@ -558,57 +550,7 @@ static void case_button(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 7 : the knob, two sub-cases in its window. The knob's row doubles the row height to
-// 48, which puts the disc center at (156, 144) with radius 12. Drag sensitivity is
-// font_height * 12 = 192 px per full range, so 30 px up moves the value by 1.5625
-
-static float knob_value = 5.f;
-
-static void draw_knob(ui_context* ctx)
-{
-    ui_begin_window(ctx, "Knob anim", 100.f, 100.f, 200.f, 160.f, 0);
-    ui_knob(ctx, "level", 0.f, 10.f, 5.f, &knob_value);
-    ui_newline(ctx);
-    ui_end_window(ctx);
-}
-
-static void case_knob(struct harness* h)
-{
-    //-------------------------------------------------------------------------------------------------------------------------
-    // drag : the value follows the cursor's vertical travel directly, no tween
-    frame(h, draw_knob, button_idle, MOUSE_FAR, MOUSE_FAR, 0.f, NULL, 0, 0, 0, 0);   // window creation frame
-    frame(h, draw_knob, button_pressed, 156.f, 144.f, 0.f, "knob_drag_f1", 100, 124, 200, 96);
-    frame(h, draw_knob, button_idle, 156.f, 114.f, 0.f, "knob_drag_f2", 100, 124, 200, 96);   // value 6.5625
-    frame(h, draw_knob, button_idle, 156.f, 94.f, 0.f, "knob_drag_f3", 100, 124, 200, 96);    // value 7.604
-    frame(h, draw_knob, button_released, 156.f, 94.f, 0.f, "knob_drag_f4", 100, 124, 200, 96);
-    settle(h, draw_knob);
-
-    //-------------------------------------------------------------------------------------------------------------------------
-    // doubleclick reset : a press + release cycle first, which zeroes the doubleclick timer,
-    // then a second press inside the 0.25 s window : the value tweens 7 -> default 5, the
-    // press frame renders t = 0 and t = 1 lands 12 frames later
-    knob_value = 7.f;
-    settle(h, draw_knob);
-    frame(h, draw_knob, button_pressed, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_released, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_pressed, 156.f, 144.f, 0.f, "knob_reset_0", 100, 124, 200, 96);
-    frame(h, draw_knob, button_released, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, "knob_reset_25", 100, 124, 200, 96);   // value 6.5
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, "knob_reset_50", 100, 124, 200, 96);   // value 6
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, "knob_reset_75", 100, 124, 200, 96);   // value 5.5
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, NULL, 0, 0, 0, 0);
-    frame(h, draw_knob, button_idle, 156.f, 144.f, 0.f, "knob_reset_100", 100, 124, 200, 96);  // value 5, t = 1
-    settle(h, draw_knob);
-}
-
-//-----------------------------------------------------------------------------------------------------------------------------
-// case 8 : the progress bar's eased fill. Bar states are global and keyed by label hash, so
+// case 7 : the progress bar's eased fill. Bar states are global and keyed by label hash, so
 // "Loading" is unique to this case. The fill closes 1 - exp(-15 * dt) ~ 22% of the gap to
 // the target per frame, so a jump 0.1 -> 0.8 is still visibly moving 26 frames later and
 // snaps to the target once the gap drops under 0.001
@@ -634,7 +576,7 @@ static void case_progress(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 9 : scrolling, three sub-cases in its window. The content is 12 lines = 288 px in a
+// case 8 : scrolling, three sub-cases in its window. The content is 12 lines = 288 px in a
 // 208 px viewport, so max_scroll is 80 and the thumb is visible_h^2 / content_height =
 // 150.2 px. The window learns its content height one frame late, so two warm-up frames
 // (no capture) come first. Wheel notches multiply by 2 * row_height per notch and the
@@ -681,7 +623,7 @@ static void case_scroll(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 10 : dragging a window by its title bar. The title strip is (104, 104, 292, 20), so
+// case 9 : dragging a window by its title bar. The title strip is (104, 104, 292, 20), so
 // the grab at (250, 114) stores an offset of (150, 14) and the window follows the cursor 1:1
 
 static void draw_drag_window(ui_context* ctx)
@@ -703,7 +645,7 @@ static void case_window_drag(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 11 : resizing from the bottom-right corner. The handle's hit rect is (392, 292, 8, 8)
+// case 10 : resizing from the bottom-right corner. The handle's hit rect is (392, 292, 8, 8)
 // for the initial window, so the grab at (396, 296) stores an offset of (4, 4) between the
 // cursor and the window's bottom-right corner
 
@@ -726,7 +668,7 @@ static void case_window_resize(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 12 : a window_pinned window ignores title bar drags. Same grab and move as case 10 :
+// case 11 : a window_pinned window ignores title bar drags. Same grab and move as case 9 :
 // nothing may move
 
 static void draw_pinned_window(ui_context* ctx)
@@ -747,7 +689,7 @@ static void case_pinned(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 13 : ui_chip() : click "Engineering" (an unselected chip) then "Design" (a selected
+// case 12 : ui_chip() : click "Engineering" (an unselected chip) then "Design" (a selected
 // one). It re-draws the already-created "Showcase" window instead of opening a 17th one
 // (MAX_WINDOWS is 16). The chips row sits in the window's first content row : y 50..70
 
@@ -756,7 +698,7 @@ static bool chip_values[4] = {true, false, true, false};
 
 static void draw_chips(ui_context* ctx)
 {
-    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 760.f, window_resizable);
+    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 712.f, window_resizable);
     ui_chip(ctx, chip_names, chip_values, 4);
     ui_end_window(ctx);
 }
@@ -774,7 +716,7 @@ static void case_chips(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// case 14 : ui_tabs() : click "Analytics" (an unselected tab) and watch the accent underline
+// case 13 : ui_tabs() : click "Analytics" (an unselected tab) and watch the accent underline
 // slide from "Overview" to it. It re-draws the already-created "Showcase" window instead of
 // opening a 17th one (MAX_WINDOWS is 16). The tabs row sits in the window's first content
 // row : y 48..72
@@ -784,7 +726,7 @@ static uint32_t case_tab_selected = 0;
 
 static void draw_tabs(ui_context* ctx)
 {
-    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 760.f, window_resizable);
+    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 712.f, window_resizable);
     ui_tabs(ctx, tab_names, 4, &case_tab_selected);
     ui_end_window(ctx);
 }
@@ -872,7 +814,7 @@ int main(int argc, char* argv[])
 
     struct harness h = {0};
     flag_bool_var(&h.update_refs, "update-refs", false, "rewrite test/references from the current output");
-    flag_bool_var(&h.write_docs, "docs", false, "render docs/progress.png, docs/chip.png and docs/tabs.png for the README");
+    flag_bool_var(&h.write_docs, "docs", false, "render docs/progress.png, docs/chip.png, docs/tabs.png and docs/showcase.png for the README");
     if (!flag_parse(argc, argv))
     {
         flag_print_error(stderr);
@@ -958,6 +900,12 @@ int main(int argc, char* argv[])
         write_docs_shot(&h, draw_docs_progress, "docs/progress.png", 100, 100, 560, 112);
         write_docs_shot(&h, draw_docs_chip, "docs/chip.png", 100, 100, 560, 40);
         write_docs_shot(&h, draw_docs_tabs, "docs/tabs.png", 100, 100, 560, 40);
+
+        // the README hero image : the full-chrome showcase window on a pure white background,
+        // captured over the window's own rectangle only
+        od_set_clear_color(h.r, 0xFFFFFFFF);
+        write_docs_shot(&h, draw_showcase, "docs/showcase.png", 130, 20, 760, 712);
+
         od_terminate(h.r);
         linear_free(&h.arena);
         return 0;
@@ -969,7 +917,6 @@ int main(int argc, char* argv[])
     case_segmented(&h);
     case_slider(&h);
     case_button(&h);
-    case_knob(&h);
     case_progress(&h);
     case_scroll(&h);
     case_window_drag(&h);

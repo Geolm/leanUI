@@ -9,7 +9,7 @@
 // This example plays the role of the host application : it owns a "renderer" that just
 // prints the draw commands on stdout, and simulates a few frames of mouse input to
 // exercise the library. It covers:
-//   - the classic widgets (text, value, toggle, segmented, slider, button, knob)
+//   - the classic widgets (text, value, toggle, segmented, slider, button)
 //   - ui_paragraph()               wrapped text, string view of [length] bytes
 //   - ui_get_remaining() + ui_advance() + ui_get_row_height()  embedding custom content
 //   - ui_update_mouse_wheel() + scrollbar   scrolling a window whose content overflows
@@ -89,13 +89,6 @@ void draw_demo_window(ui_context* ctx)
     ui_button(ctx, "Left Button", align_left);
     ui_button(ctx, "Center Button", align_center);
     ui_button(ctx, "Right Button", align_right);
-
-    ui_newline(ctx);
-
-    float drive, pan, volume;
-    ui_knob(ctx, "drive", 1.f, 10.f, 2.f, &drive);
-    ui_knob(ctx, "pan", -1.f, 1.f, 0.f, &pan);
-    ui_knob(ctx, "volume", 0.f, 1.f, .7f, &volume);
 
     ui_newline(ctx);
 

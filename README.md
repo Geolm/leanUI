@@ -7,7 +7,7 @@
 leanUI is a small immediate-mode UI library written in C99.  
 It’s designed for games and lightweight applications that need a clean, polished interface without bringing in a full framework.
 
-<img src="docs/example.gif" alt="leanUI example" width="50%">
+<img src="docs/showcase.png" alt="leanUI showcase" width="50%">
 
 
 ---
@@ -44,10 +44,6 @@ leanUI provides a small, cohesive set of widgets:
 - **Sliders** - Adjust the value by dragging the thumb or by clicking directly on the track.
 
 ![slider](docs/slider.png)
-
-- **Knobs** - Adjust the value by dragging vertically. Double-click to reset to the default value.
-
-![knobs](docs/knobs.png)
 
 - **Progress bars** - A label row (label on the left, formatted value on the right) above a rounded bar whose fill eases toward the target fraction.
 
@@ -116,7 +112,7 @@ Colors are defined in the sRGB color space and packed as `0xAABBGGRR` (red in th
 
 - **draw_box**: The rectangle’s rounded corners are expected to fit entirely within the rectangle’s bounds; no part of the corner should extend beyond x, y, width, or height. draw_box is used to draw disc.
 
-- **draw_line** : Draws a line between (x0, y0) and (x1, y1) with the specified width and color. Currently used for knobs value mark.
+- **draw_line** : Draws a line between (x0, y0) and (x1, y1) with the specified width and color. Currently used for the chip checkmark.
 
 - **draw_text**: Draws text at (x, y). The y coordinate specifies the top, but the text will be centered vertically relative to the font height. [text] is a view of [length] bytes, not guaranteed to be null-terminated.
 

@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#define LEAN_UI_VERSION "1.8.1"
+#define LEAN_UI_VERSION "2.0.0"
 
 //-----------------------------------------------------------------------------------------------------------------------------
 // public structures
@@ -200,17 +200,6 @@ bool ui_button(ui_context* ctx, const char* label, enum ui_text_alignment alignm
 void ui_chip(ui_context* ctx, const char** names, bool* values, uint32_t count);
 
 //-----------------------------------------------------------------------------------------------------------------------------
-// Displays a knob with a label below. Knobs are laid out from the current cursor position,
-// so you can stack several in a row; each one needs enough remaining row width
-// (the row height is doubled for the knob, so keep them in a row of their own and
-// call ui_newline() after the last one of the row)
-//      [min_value]     minimum allowed value
-//      [max_value]     maximum allowed value (must be greater than min_value)
-//      [default_value] double-click on the knob will reset the value to default
-//      [value]         pointer to the controlled float
-void ui_knob(ui_context* ctx, const char* label, float min_value, float max_value, float default_value, float* value);
-
-//-----------------------------------------------------------------------------------------------------------------------------
 // Returns the current layout rect, useful for custom rendering
 const ui_rect* ui_get_layout(const ui_context* ctx);
 
@@ -236,7 +225,7 @@ float ui_get_row_height(const ui_context* ctx);
 // Content taller than the window's visible area scrolls : feed ui_update_mouse_wheel() to scroll,
 // or drag the scrollbar in the right gutter (it appears only when the content overflows). To keep
 // a window from scrolling, size it to fit its content. The last row counts towards the content
-// height only if it ends with ui_newline(), like knobs already require.
+// height only if it ends with ui_newline().
 void ui_end_window(ui_context* ctx);
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -329,8 +318,6 @@ struct ui_context
     ui_vec2 mouse_pos;
     enum ui_button_state mouse_button;
     bool mouse_down;
-    bool mouse_doubleclick;
-    float doubleclick_timer;
     float mouse_wheel;
     float delta_time;
     ui_window windows[MAX_WINDOWS];
@@ -442,12 +429,6 @@ static inline float draw_text_width(ui_context* ctx, const char* text)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-static inline void draw_disc(ui_context* ctx, float x, float y, float radius, uint32_t srgb_color)
-{
-    ctx->renderer.draw_box(x - radius, y - radius, radius*2.f, radius*2.f, radius, srgb_color, ctx->renderer.user);
-}
-
-//-----------------------------------------------------------------------------------------------------------------------------
 // UI functions
 //-----------------------------------------------------------------------------------------------------------------------------
 
@@ -540,18 +521,7 @@ void ui_update_mouse_pos(ui_context* ctx, float x, float y)
 void ui_update_mouse_button(ui_context* ctx, enum ui_button_state button)
 {
     ctx->mouse_button = button;
-
-    if (button == button_pressed)
-    {
-        ctx->mouse_down = true;
-        ctx->mouse_doubleclick = (ctx->doubleclick_timer < 0.25f);
-        ctx->doubleclick_timer = 0.f;
-    }
-    else
-    {
-        ctx->mouse_down = false;
-        ctx->mouse_doubleclick = false;
-    }
+    ctx->mouse_down = (button == button_pressed);
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -575,7 +545,6 @@ void ui_begin_frame(ui_context* ctx, float delta_time)
 
     ctx->animation.t = fminf(1.f, ctx->animation.t + delta_time/ANIMATION_DURATION);
     ctx->hover.t = fminf(1.f, ctx->hover.t + delta_time/HOVER_DURATION);
-    ctx->doubleclick_timer += delta_time;
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -1370,97 +1339,6 @@ void ui_chip(ui_context* ctx, const char** names, bool* values, uint32_t count)
         x += chip_w + ctx->padding * 2.f;
     }
     ui_newline(ctx);
-}
-
-//-----------------------------------------------------------------------------------------------------------------------------
-void ui_knob(ui_context* ctx, const char* label, float min_value, float max_value, float default_value, float* value)
-{
-    // knob needs more space
-    ctx->layout.height = ctx->row_height * 2.f;
-
-    float label_width = draw_text_width(ctx, label);
-    float width = ctx->layout.height * 2.f;
-    float cx = ctx->layout.x + width * .5f;
-    float cy = ctx->layout.y + ctx->layout.height * .25f + ctx->padding;
-    float radius = ctx->layout.height * .25f;
-
-    ui_rect knob_rect = {.x = cx - radius, .y = cy - radius, .width = radius * 2.f, .height = radius * 2.f};
-    bool hovered = ui_hovered(ctx, &knob_rect);
-
-    if (hovered && ctx->mouse_button == button_pressed)
-    {
-        ctx->dragging_object = value;
-        ctx->dragging_offset.y = ctx->mouse_pos.y;
-    }
-
-    bool active = ctx->dragging_object == value;
-
-    // default value and double click managment
-    if (hovered && ctx->mouse_doubleclick)
-    {
-        ctx->animation = (ui_animation)
-        {
-            .value_key0 = *value,
-            .value_key1 = default_value,
-            .widget = value
-        };
-    }
-
-    if (ctx->animation.widget == value)
-    {
-        *value = lerp_float(ctx->animation.value_key0, ctx->animation.value_key1, ctx->animation.t);
-    }
-    else if (active)
-    {
-        // if dragging, update the value
-        float dx = ctx->dragging_offset.y - ctx->mouse_pos.y;
-        ctx->dragging_offset.y = ctx->mouse_pos.y;
-        float sens = ctx->font_height * 12.f;
-        float v = *value + dx * (max_value - min_value) / sens;
-        v = clamp_float(min_value, max_value, v);
-        *value = v;
-    }
-
-    // draw bound dots
-    float min_angle = -4.1887902f;
-    float max_angle = 1.0471975512f;
-    float bound_distance = radius * 1.05f;
-    float bound_radius = radius * .1f;
-
-    float bx1 = cx + cosf(min_angle) * bound_distance;
-    float by1 = cy + sinf(min_angle) * bound_distance;
-    float bx2 = cx + cosf(max_angle) * bound_distance;
-    float by2 = cy + sinf(max_angle) * bound_distance;
-
-    draw_disc(ctx, bx1, by1, bound_radius, ctx->colors.separator);
-    draw_disc(ctx, bx2, by2, bound_radius, ctx->colors.separator);
-
-    // knob rendering
-    float inner_radius = radius * .8f;
-    uint32_t knob_color = ctx->colors.widget_bg;
-    if (active)
-        knob_color = ctx->colors.widget_active;
-    else if (hovered)
-        knob_color = ctx->colors.widget_hover;
-
-    draw_disc(ctx, cx, cy, radius, ctx->colors.window_border);
-    draw_disc(ctx, cx, cy, inner_radius, knob_color);
-
-    // draw value mark
-    float t = (*value - min_value) / (max_value - min_value);
-    t = clamp_float(0.f, 1.f, t);
-
-    float angle = min_angle + t * (max_angle - min_angle);
-    float mark_radius = inner_radius * 0.9f;
-    float mx = cosf(angle);
-    float my = sinf(angle);
-    float line_width = ctx->padding / 8.f;
-
-    ctx->renderer.draw_line(cx, cy, cx + mx * mark_radius, cy + my * mark_radius, line_width, ctx->colors.accent, ctx->renderer.user);
-    ctx->renderer.draw_text(cx - label_width * .5f, cy + ctx->font_height, label, strlen(label), ctx->colors.text, ctx->renderer.user);
-
-    ctx->layout.x += width;
-    ctx->layout.width -= width;
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------

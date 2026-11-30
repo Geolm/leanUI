@@ -1,6 +1,6 @@
 // leanUI manual playground (macOS only) : a live window built with sokol_app (window + input)
-// and onedraw (Metal rendering) where every widget is drawn each frame, so you can click, drag,
-// scroll and double-click for real. No screenshots, just poke at the widgets.
+// and onedraw (Metal rendering) where every widget is drawn each frame, so you can click,
+// drag and scroll for real. No screenshots, just poke at the widgets.
 //
 // Build and run :
 //     cmake --build build --target leanui_manual && ./build/leanui_manual
@@ -48,9 +48,6 @@ static bool demo_toggle = false;
 static bool demo_toggle2 = true;
 static uint32_t demo_segmented = 2;
 static float demo_slider = 5.f;
-static float demo_drive = 1.f;
-static float demo_pan = 0.f;
-static float demo_volume = .7f;
 static bool demo_chips[4] = {true, false, true, false};
 static uint32_t demo_tab = 0;
 
@@ -132,14 +129,6 @@ static void draw_classic_window(ui_context* c)
         click_count++;
     ui_button(c, "Center Button", align_center);
     ui_button(c, "Right Button", align_right);
-    ui_newline(c);
-
-    ui_separator(c);
-    ui_text(c, align_center, "Knobs (double-click to reset)");
-    ui_newline(c);
-    ui_knob(c, "drive", 1.f, 10.f, 2.f, &demo_drive);
-    ui_knob(c, "pan", -1.f, 1.f, 0.f, &demo_pan);
-    ui_knob(c, "volume", 0.f, 1.f, .7f, &demo_volume);
     ui_newline(c);
 
     ui_separator(c);
