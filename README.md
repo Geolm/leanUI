@@ -135,6 +135,19 @@ Inputs must be updated **before** calling `ui_begin_frame()`: the input state is
 
 ---
 
+## Playground (macOS)
+
+To try every widget interactively with a real mouse, build and run the playground app : a
+sokol_app window rendered through onedraw, where every widget of the lib is laid out in a few
+windows you can click, drag, resize and scroll.
+
+```
+cmake --build build --target leanui_manual
+./build/leanui_manual
+```
+
+---
+
 ## Example
 
 For a complete and compiling example see [test/test.c](test/test.c)

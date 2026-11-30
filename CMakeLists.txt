@@ -31,7 +31,8 @@ set_target_properties(leanui_test PROPERTIES
 # Graphic regression test : renders every leanUI case offscreen through onedraw's Metal
 # backend and compares the screenshots against test/references/. macOS only
 if(APPLE)
-    enable_language(CXX)
+    # CXX for onedraw.cpp, OBJCXX for the sokol_app implementation shim (.mm file)
+    enable_language(CXX OBJCXX)
     set(CMAKE_CXX_STANDARD 17)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -48,6 +49,20 @@ if(APPLE)
     set_source_files_properties(./test/third_party/onedraw/onedraw.cpp PROPERTIES COMPILE_OPTIONS "-w")
 
     target_compile_options(leanui_graphic_test PRIVATE -Wall -Wextra)
+
+    # Manual playground : an interactive window to poke every widget with a real mouse
+    # (sokol_app for the window + input, onedraw for the Metal rendering)
+    add_executable(leanui_manual
+        ./test/manual_app.c
+        ./test/sokol_app_impl.mm
+        ./test/third_party/onedraw/onedraw.cpp
+    )
+
+    target_include_directories(leanui_manual PRIVATE ./test/third_party ./test/third_party/onedraw)
+
+    target_link_libraries(leanui_manual PRIVATE "-framework Cocoa" "-framework Metal" "-framework QuartzCore")
+
+    target_compile_options(leanui_manual PRIVATE -Wall -Wextra)
 endif()
 
 # macOS architectures

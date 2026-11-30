@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#define LEAN_UI_VERSION "1.8.0"
+#define LEAN_UI_VERSION "1.8.1"
 
 //-----------------------------------------------------------------------------------------------------------------------------
 // public structures
@@ -189,8 +189,10 @@ bool ui_button(ui_context* ctx, const char* label, enum ui_text_alignment alignm
 //-----------------------------------------------------------------------------------------------------------------------------
 // Displays a row of filter chips : pill buttons laid out left to right from the current cursor
 // position, each holding a name and a bool. A chip shows a checkmark and a darker fill while
-// its value is true ; clicking a chip toggles its value. Chips wrap onto the next line when
-// they no longer fit, so the call owns its lines and ends with a newline.
+// its value is true. Clicking a chip toggles its value : an accent flash plays while the
+// capsule eases toward its new width, and the checkmark fades in only once the capsule is
+// big enough (and fades out early on deselect, before it gets too small). Chips wrap onto
+// the next line when they no longer fit, so the call owns its lines and ends with a newline.
 //      [names]   the chips' labels ; [names][i] is chip i's identity, keep the pointers
 //                stable (literals or static buffers), like every other widget's label
 //      [values]  in/out : chip i is selected while [values][i] is true
@@ -1282,8 +1284,9 @@ void ui_chip(ui_context* ctx, const char** names, bool* values, uint32_t count)
         bool selected = values[i];
 
         // a selected chip grows by the checkmark's width, its neighbors shift on toggle
+        float text_w = draw_text_width(ctx, names[i]);
         float check_w = selected ? ctx->font_height * .5f + ctx->padding : 0.f;
-        float chip_w = draw_text_width(ctx, names[i]) + ctx->padding * 2.f + check_w;
+        float chip_w = text_w + ctx->padding * 2.f + check_w;
 
         // wrap : a chip never crosses the content's right edge
         if ((x > ctx->layout.x) && (x + chip_w > ctx->layout.x + ctx->layout.width))
@@ -1293,28 +1296,40 @@ void ui_chip(ui_context* ctx, const char** names, bool* values, uint32_t count)
             y = ctx->layout.y + (ctx->layout.height - chip_h) * .5f;
         }
 
-        ui_rect chip_rect = {.x = x, .y = y, .width = chip_w, .height = chip_h};
-
         uint32_t fill = selected ? ctx->colors.widget_bg : ctx->colors.window_bg;
         uint32_t ring = selected ? ctx->colors.window_border : ctx->colors.separator;
 
+        // the pre-flip state drives the press frame : a deselect keeps its checkmark, a
+        // select starts without one
+        float check_vis = selected ? 1.f : 0.f;
+
+        ui_rect chip_rect = {.x = x, .y = y, .width = chip_w, .height = chip_h};
+
         if (ctx->animation.widget == names[i])
         {
+            // the capsule width eases old->new ; the checkmark fades in only once the capsule
+            // is big enough, and out before it gets too small on deselect
+            chip_rect.width = lerp_float(ctx->animation.value_key0, ctx->animation.value_key1, ease_out_back(ctx->animation.t));
+            check_vis = (ctx->animation.value_key0 < ctx->animation.value_key1)
+                        ? clamp_float(0.f, 1.f, (ctx->animation.t - .5f) * 2.f)
+                        : clamp_float(0.f, 1.f, 1.f - ctx->animation.t * 2.f);
             fill = lerp_color(ctx->colors.accent, fill, ease_in_expo(ctx->animation.t));
-            expand_rect(&chip_rect, -ease_impulse(ctx->animation.t) * 2.f);
         }
         else if (ui_hovered(ctx, &chip_rect) && ctx->mouse_button == button_pressed)
         {
-            // a click flips the value and draws the new state on this frame, in the accent
-            // color the flash eases out of from the next frame on
+            // a click flips the value and tweens the capsule's width from old to new
+            float old_w = chip_w;
             values[i] = !selected;
             selected = values[i];
-            check_w = selected ? ctx->font_height * .5f + ctx->padding : 0.f;
-            chip_w = draw_text_width(ctx, names[i]) + ctx->padding * 2.f + check_w;
-            chip_rect.width = chip_w;
+            chip_w = text_w + ctx->padding * 2.f + (selected ? ctx->font_height * .5f + ctx->padding : 0.f);
             fill = ctx->colors.accent;
             ring = selected ? ctx->colors.window_border : ctx->colors.separator;
-            ctx->animation = (ui_animation) {.widget = (void*) names[i]};
+            ctx->animation = (ui_animation)
+            {
+                .value_key0 = old_w,
+                .value_key1 = chip_w,
+                .widget = (void*) names[i]
+            };
         }
         else if (ui_hovered(ctx, &chip_rect))
         {
@@ -1326,11 +1341,11 @@ void ui_chip(ui_context* ctx, const char** names, bool* values, uint32_t count)
         else if (ctx->hover.widget == names[i])
             ctx->hover.widget = NULL;
 
-        // checkmark strokes and text position, from the unpulsed coordinates : the content
-        // does not follow the flash pulse
+        // the text stays pinned to the capsule's right edge, so it glides as the capsule
+        // grows or shrinks
         float check_x = x + ctx->padding;
         float check_y = y + (chip_h - ctx->font_height * .5f) * .5f;
-        float text_x = check_x + check_w;
+        float text_x = x + chip_rect.width - ctx->padding - text_w;
         float text_y = y + chip_h * .5f - ctx->font_height + ctx->padding;
 
         // the ring, then the fill inset by one pixel : the library's bordered box idiom
@@ -1338,14 +1353,16 @@ void ui_chip(ui_context* ctx, const char** names, bool* values, uint32_t count)
         expand_rect(&chip_rect, -1.f);
         ctx->renderer.draw_box(chip_rect.x, chip_rect.y, chip_rect.width, chip_rect.height, radius, fill, ctx->renderer.user);
 
-        if (selected)
+        if (check_vis > 0.f)
         {
+            // the checkmark emerges from the fill color as it fades in
+            uint32_t check_color = lerp_color(fill, ctx->colors.text, check_vis);
             float cs = ctx->font_height * .5f;
             float lw = ctx->padding * .25f;
             ctx->renderer.draw_line(check_x + cs * .15f, check_y + cs * .55f, check_x + cs * .40f,
-                                    check_y + cs * .80f, lw, ctx->colors.text, ctx->renderer.user);
+                                    check_y + cs * .80f, lw, check_color, ctx->renderer.user);
             ctx->renderer.draw_line(check_x + cs * .40f, check_y + cs * .80f, check_x + cs * .85f,
-                                    check_y + cs * .20f, lw, ctx->colors.text, ctx->renderer.user);
+                                    check_y + cs * .20f, lw, check_color, ctx->renderer.user);
         }
 
         ctx->renderer.draw_text(text_x, text_y, names[i], strlen(names[i]), ctx->colors.text, ctx->renderer.user);
