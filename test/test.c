@@ -11,6 +11,7 @@
 //   - ui_get_remaining() + ui_advance() + ui_get_row_height()  embedding custom content
 //   - ui_update_mouse_wheel() + scrollbar   scrolling a window whose content overflows
 //   - ui_progress()               eased fill bar : label row + rounded bar, fraction clamped to [0, 1]
+//   - ui_tabs()                   left-to-right labels, accent underline that slides to the selected one
 
 //-----------------------------------------------------------------------------------------------------------------------------
 // renderer callbacks : print the draw commands on stdout
@@ -221,6 +222,25 @@ void draw_progress_window(ui_context* ctx)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
+// phase 7 : ui_tabs() : labels flow left to right, the selected one gets an accent underline
+// that slides to the newly clicked label. The user branches on the selected index to draw
+// the tab's content, as the "showing tab" line below demonstrates
+
+static uint32_t demo_tab = 0;
+
+void draw_tabs_window(ui_context* ctx)
+{
+    ui_begin_window(ctx, "Tabs", 100, 100, 700, 200, 0);
+
+    const char* tabs[] = {"Overview", "Analytics", "Reports", "Settings"};
+    ui_tabs(ctx, tabs, 4, &demo_tab);
+
+    ui_text(ctx, align_left, "showing tab %u", demo_tab);
+
+    ui_end_window(ctx);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
 // simulates one frame worth of mouse input, then renders the [draw] window.
 // Per the documented input contract [button] is a state-change event sent once :
 // button_pressed when the button goes down, button_released when it is let go,
@@ -327,6 +347,14 @@ int main(void)
     simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_demo_window);   // warm-up, chips drawn in place
     simulate_frame(ctx, button_pressed, 884.f, 1044.f, 0.f, draw_demo_window);
     simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_demo_window);
+
+    //-------------------------------------------------------------------------------------------------------------------------
+    // phase 7 : ui_tabs() : the tabs row is the window's first content row (y 164..212), "Analytics"
+    // sits at x 276..420. Warm-up frame, then a click on "Analytics", then one frame so the
+    // underline slide eases out
+    simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_tabs_window);   // warm-up, tabs drawn in place
+    simulate_frame(ctx, button_pressed, 348.f, 188.f, 0.f, draw_tabs_window);
+    simulate_frame(ctx, button_idle, 1000.f, 1000.f, 0.f, draw_tabs_window);
 
     free(def.preallocated_buffer);
 

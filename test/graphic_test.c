@@ -324,6 +324,8 @@ static float showcase_pan = .5f;
 static float showcase_volume = .3f;
 static const char* showcase_chip_names[] = {"Design", "Engineering", "Marketing", "Sales"};
 static bool showcase_chip_values[4] = {true, false, true, false};
+static const char* showcase_tab_names[] = {"Overview", "Analytics", "Reports", "Settings"};
+static uint32_t showcase_tab = 0;
 
 static void draw_showcase(ui_context* ctx)
 {
@@ -380,6 +382,9 @@ static void draw_showcase(ui_context* ctx)
 
     ui_separator(ctx);
     ui_chip(ctx, showcase_chip_names, showcase_chip_values, 4);
+
+    ui_separator(ctx);
+    ui_tabs(ctx, showcase_tab_names, 4, &showcase_tab);
 
     ui_end_window(ctx);
 }
@@ -768,6 +773,31 @@ static void case_chips(struct harness* h)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
+// case 14 : ui_tabs() : click "Analytics" (an unselected tab) and watch the accent underline
+// slide from "Overview" to it. It re-draws the already-created "Showcase" window instead of
+// opening a 17th one (MAX_WINDOWS is 16). The tabs row sits in the window's first content
+// row : y 48..72
+
+static const char* tab_names[] = {"Overview", "Analytics", "Reports", "Settings"};
+static uint32_t case_tab_selected = 0;
+
+static void draw_tabs(ui_context* ctx)
+{
+    ui_begin_window(ctx, "Showcase", 130.f, 20.f, 760.f, 760.f, window_resizable);
+    ui_tabs(ctx, tab_names, 4, &case_tab_selected);
+    ui_end_window(ctx);
+}
+
+static void case_tabs(struct harness* h)
+{
+    frame(h, draw_tabs, button_idle, MOUSE_FAR, MOUSE_FAR, 0.f, NULL, 0, 0, 0, 0);   // window reuse frame
+    frame(h, draw_tabs, button_idle, MOUSE_FAR, MOUSE_FAR, 0.f, "tab_default", 130, 44, 560, 40);
+
+    tween_frames(h, draw_tabs, 233.f, 60.f, "tab_select", 130, 44, 560, 40);
+    settle(h, draw_tabs);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
 // README screenshots : the widgets still missing from docs/ are drawn in a borderless panel
 // (window_no_chrome, so the background fills the whole window) on top of the palette's
 // window_bg used as clear color, so each shot reads as a bare widget on the surface, like
@@ -788,6 +818,16 @@ static void draw_docs_chip(ui_context* ctx)
 {
     ui_begin_window(ctx, "DocsChip", 100.f, 100.f, 560.f, 40.f, window_no_chrome);
     ui_chip(ctx, docs_chip_names, docs_chip_values, 4);
+    ui_end_window(ctx);
+}
+
+static const char* docs_tab_names[] = {"Overview", "Analytics", "Reports", "Settings"};
+static uint32_t docs_tab_selected = 0;
+
+static void draw_docs_tabs(ui_context* ctx)
+{
+    ui_begin_window(ctx, "DocsTabs", 100.f, 100.f, 560.f, 40.f, window_no_chrome);
+    ui_tabs(ctx, docs_tab_names, 4, &docs_tab_selected);
     ui_end_window(ctx);
 }
 
@@ -831,7 +871,7 @@ int main(int argc, char* argv[])
 
     struct harness h = {0};
     flag_bool_var(&h.update_refs, "update-refs", false, "rewrite test/references from the current output");
-    flag_bool_var(&h.write_docs, "docs", false, "render docs/progress.png and docs/chip.png for the README");
+    flag_bool_var(&h.write_docs, "docs", false, "render docs/progress.png, docs/chip.png and docs/tabs.png for the README");
     if (!flag_parse(argc, argv))
     {
         flag_print_error(stderr);
@@ -916,6 +956,7 @@ int main(int argc, char* argv[])
         od_set_clear_color(h.r, DOCS_BG);
         write_docs_shot(&h, draw_docs_progress, "docs/progress.png", 100, 100, 560, 112);
         write_docs_shot(&h, draw_docs_chip, "docs/chip.png", 100, 100, 560, 40);
+        write_docs_shot(&h, draw_docs_tabs, "docs/tabs.png", 100, 100, 560, 40);
         od_terminate(h.r);
         linear_free(&h.arena);
         return 0;
@@ -934,6 +975,7 @@ int main(int argc, char* argv[])
     case_window_resize(&h);
     case_pinned(&h);
     case_chips(&h);
+    case_tabs(&h);
 
     printf("%u captures, %u failure(s)\n", h.num_captures, h.num_failures);
 

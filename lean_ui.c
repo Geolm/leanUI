@@ -709,6 +709,78 @@ void ui_segmented(ui_context* ctx, const char** entries, uint32_t num_entries, u
     ui_newline(ctx);
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+void ui_tabs(ui_context* ctx, const char** names, uint32_t count, uint32_t* selected)
+{
+    assert(count > 0);
+
+    float gap = ctx->font_height;
+    float row_bottom = ctx->layout.y + ctx->layout.height;
+
+    // the full-width hairline on the row's bottom edge, separator idiom
+    ctx->renderer.draw_box(ctx->layout.x, row_bottom - 1.f, ctx->layout.width, 1.f, 1.f, ctx->colors.separator,
+                           ctx->renderer.user);
+
+    uint32_t muted = (ctx->colors.text & 0x00FFFFFF) | 0x80000000;
+    float x = ctx->layout.x;
+    float x_selected = x;
+
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        float w = text_width(ctx, names[i]);
+        ui_rect label_rect = {.x = x, .y = ctx->layout.y, .width = w, .height = ctx->layout.height};
+
+        if (i == *selected)
+            x_selected = x;
+
+        uint32_t color = (i == *selected) ? ctx->colors.text : muted;
+
+        if (ui_hovered(ctx, &label_rect))
+        {
+            if ((ctx->mouse_button == button_pressed) && (i != *selected))
+            {
+                // a click flips the selection and slides the underline from the old tab's x
+                float x_old = ctx->layout.x;
+                for (uint32_t j = 0; j < *selected; ++j)
+                    x_old += text_width(ctx, names[j]) + gap;
+
+                ctx->animation = (ui_animation)
+                {
+                    .value_key0 = x_old,
+                    .value_key1 = x,
+                    .widget = selected
+                };
+                *selected = i;
+                color = ctx->colors.text;
+            }
+            else if (i != *selected)
+            {
+                if (ctx->hover.widget == names[i])
+                    color = lerp_color(muted, ctx->colors.text, ctx->hover.t);
+                else
+                    ctx->hover = (ui_hover) {.widget = (void*) names[i]};
+            }
+        }
+        else if (ctx->hover.widget == names[i])
+            ctx->hover.widget = NULL;
+
+        draw_align_text(ctx, &label_rect, names[i], color, align_left);
+        x += w + gap;
+    }
+
+    // the selected tab's accent underline, riding on the hairline
+    if (*selected < count)
+    {
+        float thickness = ctx->padding * .5f;
+        float x_u = (ctx->animation.widget == selected)
+                    ? lerp_float(ctx->animation.value_key0, ctx->animation.value_key1, ease_out_back(ctx->animation.t))
+                    : x_selected;
+        ctx->renderer.draw_box(x_u, row_bottom - thickness, text_width(ctx, names[*selected]), thickness, 0.f,
+                               ctx->colors.accent, ctx->renderer.user);
+    }
+
+    ui_newline(ctx);
+}
 
 //-----------------------------------------------------------------------------------------------------------------------------
 void ui_slider(ui_context* ctx, const char* label, float min_value, float max_value, float step, float* value, const char* fmt)

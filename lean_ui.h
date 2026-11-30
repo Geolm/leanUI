@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#define LEAN_UI_VERSION "1.6.0"
+#define LEAN_UI_VERSION "1.7.0"
 
 //-----------------------------------------------------------------------------------------------------------------------------
 // public structures
@@ -148,6 +148,19 @@ void ui_toggle(ui_context* ctx, const char* label, bool* value);
 //      [entries]       array of strings, must have a size of [num_entries]
 //      [selected]      pointer to the index of the active segment
 void ui_segmented(ui_context* ctx, const char** entries, uint32_t num_entries, uint32_t* selected);
+
+//-----------------------------------------------------------------------------------------------------------------------------
+// Displays a row of tabs : labels flowing left to right from the row's left edge with a gap of
+// one font height between them, no wrapping (the caller guarantees they fit). A full-width
+// hairline runs along the row's bottom edge and the selected label gets a short accent
+// underline on it ; clicking a label selects it and the underline slides to the new label.
+// Unselected labels are drawn muted and ease toward full color on hover.
+//      [names]      the tabs' labels ; [names][i] is tab i's identity, keep the pointers
+//                  stable (literals or static buffers), like every other widget's label
+//      [count]      number of tabs (> 0)
+//      [selected]   in/out : index of the selected tab, written on click ; branch on it to
+//                  draw the selected tab's content
+void ui_tabs(ui_context* ctx, const char** names, uint32_t count, uint32_t* selected);
 
 //-----------------------------------------------------------------------------------------------------------------------------
 // Displays a horizontal slider with a label

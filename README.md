@@ -57,6 +57,10 @@ leanUI provides a small, cohesive set of widgets:
 
 ![chip](docs/chip.png)
 
+- **Tabs** - Labels flowing left to right over a full-width hairline. The selected label is drawn in full color with an accent underline that slides to it on selection ; you branch on the selected index to draw the tab's content.
+
+![tabs](docs/tabs.png)
+
 - **Paragraphs** - Text wrapped on spaces to the window's content width. Always left-aligned, no formatting, re-wrapped every frame. A '\n' character forces a line break.
 
 
