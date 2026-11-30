@@ -5,7 +5,7 @@ project(leanui C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-add_executable(leanui_test ./test/test.c ./lean_ui.c)
+add_executable(leanui_test ./test/test.c)
 
 # Link math library on Linux
 if(UNIX AND NOT APPLE)
@@ -37,7 +37,6 @@ if(APPLE)
 
     add_executable(leanui_graphic_test
         ./test/graphic_test.c
-        ./lean_ui.c
         ./test/third_party/onedraw/onedraw.cpp
     )
 

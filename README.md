@@ -16,7 +16,7 @@ It’s designed for games and lightweight applications that need a clean, polish
 
 - Immediate-mode API (rendering is also immediate, no command list to traverse, easier to integrate your own rendering)
 - No allocations, no dependencies beyond the C standard library
-- Single header / single source, easy to drop into any project 
+- Single header (stb-style) : one file to drop into any project 
 - Built-in easing and animation for a smooth, modern feel
 - A focused set of well-designed widgets  
 - ~1200 lines of code, compiles in seconds
@@ -108,7 +108,7 @@ Suggested values:
 
 ## Integration
 
-You just need to add lean_ui.c/h to your project, set the callbacks at init and update input/delta_time each frame.
+leanUI is a single-header library in the style of stb_image. Include `lean_ui.h` wherever you need the declarations, and in exactly one file of your project define `LEAN_UI_IMPLEMENTATION` before the include to compile the implementation into that translation unit. Then set the callbacks at init and update input/delta_time each frame.
 
 ### Callbacks
 

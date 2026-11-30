@@ -1,3 +1,6 @@
+// leanUI is a single-header library : define LEAN_UI_IMPLEMENTATION in exactly one
+// translation unit to compile the implementation into it
+#define LEAN_UI_IMPLEMENTATION
 #include "../lean_ui.h"
 #include <stdlib.h>
 #include <string.h>

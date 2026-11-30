@@ -25,6 +25,7 @@
 #include "flag.h"
 
 #include "vmem.h"
+#define LEAN_UI_IMPLEMENTATION   // single-header library : compile the implementation into this translation unit
 #include "../lean_ui.h"
 #include "onedraw.h"
 
